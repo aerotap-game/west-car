@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VIN Track — Отслеживание доставки авто</title>
+<script src="https://telegram.org"></script>
+<style>
+  :root {
+    --bg: #09090B;
+    --card: #141417;
+    --border: #27272A;
+    --text: #FFFFFF;
+    --sub: #A1A1AA;
+    --y: #FACC15;
+    --green: #22C55E;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; }
+  body { background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 16px; }
+  .shell { width: 100%; max-width: 480px; padding-bottom: 40px; }
+
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .logo { font-size: 20px; font-weight: 900; letter-spacing: -0.5px; }
+  .logo span { background: var(--y); color: #000; padding: 2px 7px; border-radius: 6px; margin-left: 4px; }
+  .live { font-size: 12px; color: var(--green); font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .live::before { content: ""; width: 8px; height: 8px; background: var(--green); border-radius: 50%; box-shadow: 0 0 8px var(--green); }
+
+  .search-card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+  .s-label { font-size: 12px; color: var(--sub); margin-bottom: 8px; font-weight: 600; }
+  .s-row { display: flex; gap: 8px; }
+  .inp { flex: 1; background: #0D0D10; border: 1px solid var(--border); color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; outline: none; text-transform: uppercase; }
+  .inp:focus { border-color: var(--y); }
+  .btn-y { background: var(--y); color: #000; border: none; padding: 0 16px; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer; }
+  .chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .chip { background: #1E1E24; border: 1px solid var(--border); color: var(--sub); font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 8px; cursor: pointer; }
+  .chip:hover { border-color: var(--y); color: var(--y); }
+
+  .car-card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; margin-bottom: 14px; }
+  .car-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .car-name { font-size: 19px; font-weight: 800; }
+  .car-vin { font-size: 12px; color: var(--sub); font-family: monospace; margin-top: 3px; }
+  .eta-box { background: rgba(250, 204, 21, 0.12); border: 1px solid rgba(250, 204, 21, 0.3); color: var(--y); padding: 6px 10px; border-radius: 10px; font-size: 11px; font-weight: 800; text-align: right; }
+
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .info-item { background: #0D0D10; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+  .i-lbl { font-size: 11px; color: var(--sub); margin-bottom: 2px; }
+  .i-val { font-size: 13px; font-weight: 700; }
+
+  .prog-wrap { margin-bottom: 6px; }
+  .prog-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+  .prog-bg { height: 8px; background: #232329; border-radius: 8px; overflow: hidden; }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, #EAB308, #22C55E); border-radius: 8px; transition: width 0.4s ease; }
+
+  .timeline-card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; margin-bottom: 14px; }
+  .tl-title { font-size: 15px; font-weight: 800; margin-bottom: 14px; }
+  .step { display: flex; gap: 12px; position: relative; padding-bottom: 16px; }
+  .step:last-child { padding-bottom: 0; }
+  .step::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--border); }
+  .step:last-child::before { display: none; }
+  .step.done::before { background: var(--green); }
+  .dot { width: 24px; height: 24px; border-radius: 50%; background: #1E1E24; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex-shrink: 0; z-index: 1; }
+  .step.done .dot { background: var(--green); border-color: var(--green); color: #000; }
+  .step.active .dot { background: var(--y); border-color: var(--y); color: #000; box-shadow: 0 0 12px rgba(250, 204, 21, 0.5); }
+  .st-body { flex: 1; }
+  .st-name { font-size: 14px; font-weight: 700; }
+  .st-desc { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .st-date { font-size: 11px; color: var(--y); font-weight: 700; margin-top: 3px; }
+
+  .btns-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn-sec { background: #1E1E24; border: 1px solid var(--border); color: #fff; padding: 13px; border-radius: 13px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; }
+  .btn-gold { background: var(--y); border: none; color: #000; padding: 13px; border-radius: 13px; font-size: 13px; font-weight: 800; cursor: pointer; text-align: center; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="top">
+    <div class="logo">CAR<span>TRACK</span></div>
+    <div class="live">Синхронизация с базой</div>
+  </div>
+
+  <div class="search-card">
+    <div class="s-label">Введите VIN-номер или номер договора</div>
+    <div class="s-row">
+      <input type="text" id="vinInput" class="inp" value="WBAJU810509K84219" placeholder="Например: WBAJU810...">
+      <button class="btn-y" onclick="findVin()">Найти</button>
+    </div>
+    <div class="chips">
+      <span class="chip" onclick="selectSample('WBAJU810509K84219')">BMW X5 (Корея)</span>
+      <span class="chip" onclick="selectSample('L6T7942Z5NN018432')">Geely Monjaro (Китай)</span>
+      <span class="chip" onclick="selectSample('WP1AA2AY8PDA44102')">Porsche Cayenne (США)</span>
+    </div>
+  </div>
+
+  <div class="car-card">
+    <div class="car-head">
+      <div>
+        <div class="car-name" id="cName">BMW X5 xDrive30d M-Sport</div>
+        <div class="car-vin" id="cVin">VIN: WBAJU810509K84219 • Договор №418</div>
+      </div>
+      <div class="eta-box">Прибытие<br><span id="cEta">14.12.2026</span></div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-item">
+        <div class="i-lbl">Текущая локация</div>
+        <div class="i-val" id="cLoc">Порт Владивосток (Таможня)</div>
+      </div>
+      <div class="info-item">
+        <div class="i-lbl">Статус груза</div>
+        <div class="i-val" style="color:var(--y)" id="cStatus">Таможенная очистка</div>
+      </div>
+    </div>
+
+    <div class="prog-wrap">
+      <div class="prog-top">
+        <span>Прогресс доставки</span>
+        <span id="cPct" style="color:var(--green)">67%</span>
+      </div>
+      <div class="prog-bg"><div class="prog-fill" id="cBar" style="width:67%"></div></div>
+    </div>
+  </div>
+
+  <div class="timeline-card">
+    <div class="tl-title">Маршрут и этапы логистики</div>
+    <div id="stepsList"></div>
+  </div>
+
+  <div class="btns-row">
+    <button class="btn-sec" onclick="showPhotoAlert()">📸 Фотоотчет (12 фото)</button>
+    <button class="btn-gold" onclick="askManager()">💬 Вопрос менеджеру</button>
+  </div>
+</div>
+<script>
+  try { window.Telegram.WebApp.expand(); } catch(e) {}
+
+  var demoOrders = {
+    'WBAJU810509K84219': {
+      name: 'BMW X5 xDrive30d M-Sport',
+      contract: 'Договор №418',
+      eta: '14.12.2026',
+      loc: 'Владивосток • Таможенный пост',
+      status: 'Таможенная очистка (Этап 4/6)',
+      stage: 4,
+      dates: new Array('12.11.2026', '18.11.2026', '25.11.2026', '30.11.2026', 'Ожидается 05.12', 'Ожидается 14.12')
+    },
+    'L6T7942Z5NN018432': {
+      name: 'Geely Monjaro Flagship 2026',
+      contract: 'Договор №425',
+      eta: '22.12.2026',
+      loc: 'Хоргос • Граница КНР/РФ',
+      status: 'В пути до границы (Этап 3/6)',
+      stage: 3,
+      dates: new Array('20.11.2026', '26.11.2026', '30.11.2026', 'Ожидается 08.12', 'Ожидается 14.12', 'Ожидается 22.12')
+    },
+    'WP1AA2AY8PDA44102': {
+      name: 'Porsche Cayenne Platinum',
+      contract: 'Договор №392',
+      eta: '02.12.2026',
+      loc: 'Трасса М-11 • Автовоз в Москву',
+      status: 'Едет на автовозе (Этап 5/6)',
+      stage: 5,
+      dates: new Array('15.10.2026', '24.10.2026', '14.11.2026', '23.11.2026', '29.11.2026', 'Ожидается 02.12')
+    }
+  };
+
+  var stageTemplates = new Array(
+    { title: '1. Выкуп на аукционе / у дилера', desc: 'Авто оплачено, получены экспортные документы и фотоопись' },
+    { title: '2. Доставка в порт / на хаб отправки', desc: 'Машина прошла осмотр и ожидает погрузки на судно / трал' },
+    { title: '3. Международная перевозка', desc: 'Груз в пути, отслеживание контейнера / автовоза по треку' },
+    { title: '4. Таможенное оформление и СБКТС', desc: 'Подача декларации, уплата пошлин и получение ЭПТС' },
+    { title: '5. Отправка автовозом в город клиента', desc: 'Авто застраховано и погружено на автовоз до точки выдачи' },
+    { title: '6. Выдача автомобиля клиенту', desc: 'Финальная мойка, проверка комплектности и передача ключей' }
+  );
+
+  function selectSample(vin) {
+    document.getElementById('vinInput').value = vin;
+    renderOrder(vin);
+  }
+
+  function findVin() {
+    var val = document.getElementById('vinInput').value.trim().toUpperCase();
+    if (demoOrders[val]) {
+      renderOrder(val);
+    } else {
+      alert('В демо-режиме доступны 3 тестовых VIN (нажмите на любую кнопку под строкой поиска). В вашей версии сюда подтягиваются все VIN из Google Таблицы!');
+    }
+  }
+
+  function renderOrder(vin) {
+    var ord = demoOrders[vin];
+    if (!ord) return;
+    var pct = Math.round((ord.stage / 6) * 100);
+    document.getElementById('cName').innerText = ord.name;
+    document.getElementById('cVin').innerText = 'VIN: ' + vin + ' • ' + ord.contract;
+    document.getElementById('cEta').innerText = ord.eta;
+    document.getElementById('cLoc').innerText = ord.loc;
+    document.getElementById('cStatus').innerText = ord.status;
+    document.getElementById('cPct').innerText = pct + '%';
+    document.getElementById('cBar').style.width = pct + '%';
+
+    var list = document.getElementById('stepsList');
+    list.innerHTML = stageTemplates.map(function(st, i) {
+      var stepNum = i + 1;
+      var cls = stepNum < ord.stage ? 'step done' : (stepNum === ord.stage ? 'step active' : 'step');
+      var icon = stepNum < ord.stage ? '✓' : stepNum;
+      return '<div class="' + cls + '"><div class="dot">' + icon + '</div><div class="st-body"><div class="st-name">' + st.title + '</div><div class="st-desc">' + st.desc + '</div><div class="st-date">' + ord.dates.at(i) + '</div></div></div>';
+    }).join('');
+  }
+
+  function showPhotoAlert() {
+    alert('Здесь открывается папка на Google / Яндекс Диске или галерея с фотоотчетами по каждому этапу (опись в порту, погрузка, таможня). Ссылка берется прямо из Google Таблицы!');
+  }
+
+  function askManager() {
+    alert('Кнопка открывает чат с закрепленным менеджером и автоматически подставляет VIN и номер договора клиента.');
+  }
+
+  renderOrder('WBAJU810509K84219');
+</script>
+</body>
+</html>
